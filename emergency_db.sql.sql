@@ -1,6 +1,3 @@
--- Emergency Department Database
--- MySQL 8 (Idempotent Schema + Seed)
-
 DROP DATABASE IF EXISTS emergency_db;
 CREATE DATABASE emergency_db;
 USE emergency_db;
@@ -191,4 +188,36 @@ INSERT INTO bill (visit_id, receptionist_id, total_amount) VALUES
 (1, 4, 450.00),
 (2, 4, 1200.00);
 
-SELECT * FROM visit;
+
+SELECT p.f_name, p.l_name, v.visit_id,
+       v.arrival_datetime, v.chief_complaint
+FROM patient p
+JOIN visit v ON p.patient_id = v.patient_id;
+
+-- 2. Visits and assigned rooms
+SELECT v.visit_id, r.room_id, r.capacity
+FROM visit v
+LEFT JOIN room r ON v.room_id = r.room_id;
+
+-- 3. Doctors assigned to each visit
+SELECT v.visit_id, p.f_name AS patient_name,
+       s.f_name AS doctor_name, d.specialization
+FROM visit v
+JOIN patient p ON v.patient_id = p.patient_id
+JOIN visit_doctor vd ON v.visit_id = vd.visit_id
+JOIN doctor d ON vd.doctor_id = d.staff_id
+JOIN staff s ON d.staff_id = s.staff_id;
+
+-- 4. Triage and patient priority
+SELECT v.visit_id, p.f_name, t.priority_level,
+       t.blood_pressure, t.temperature, t.`condition`
+FROM triage t
+JOIN visit v ON t.visit_id = v.visit_id
+JOIN patient p ON v.patient_id = p.patient_id;
+
+-- 5. Bills and patients
+SELECT b.bill_id, p.f_name, p.l_name,
+       b.bill_date, b.total_amount
+FROM bill b
+JOIN visit v ON b.visit_id = v.visit_id
+JOIN patient p ON v.patient_id = p.patient_id;
