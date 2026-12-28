@@ -1,5 +1,5 @@
 DROP DATABASE IF EXISTS emergency_db;
-CREATE DATABASE emergency_db;
+CREATE DATABASE emergency_db CHARACTER SET utf8mb4;
 USE emergency_db;
 
 -- 1. Staff
@@ -8,7 +8,7 @@ CREATE TABLE staff (
     f_name VARCHAR(50) NOT NULL,
     l_name VARCHAR(50) NOT NULL,
     phone_num VARCHAR(20),
-    `shift` VARCHAR(20)
+    `shift` VARCHAR(20) NOT NULL DEFAULT 'Morning' CHECK (`shift` IN ('Morning','Evening','Night'))
 );
 
 -- 2. Doctor
@@ -63,6 +63,12 @@ CREATE TABLE visit (
     companion_name VARCHAR(100),
     companion_phone VARCHAR(20),
     room_id INT,
+    status VARCHAR(20) NOT NULL DEFAULT 'Waiting'
+        CHECK (status IN ('Waiting','In Treatment','Discharged')),
+    discharge_datetime DATETIME,
+    discharge_notes VARCHAR(255),
+    CHECK ((status = 'Discharged') = (discharge_datetime IS NOT NULL)),
+    CHECK (discharge_datetime >= arrival_datetime),
     FOREIGN KEY (patient_id) REFERENCES patient(patient_id),
     FOREIGN KEY (room_id) REFERENCES room(room_id)
 );
@@ -145,10 +151,10 @@ INSERT INTO room (room_id, capacity) VALUES
 (102, 3),
 (103, 1);
 
-INSERT INTO patient (patient_id, f_name, l_name, date_of_birth, gender) VALUES
-(1, 'Ali', 'Mahmoud', '2001-05-12', 'M'),
-(2, 'Nour', 'Ahmed', '1998-08-20', 'F'),
-(3, 'Youssef', 'Adel', '1985-02-10', 'M');
+INSERT INTO patient (patient_id, national_id, f_name, l_name, date_of_birth, gender) VALUES
+(1, '30105120100011', 'Ali', 'Mahmoud', '2001-05-12', 'M'),
+(2, '29808200100022', 'Nour', 'Ahmed', '1998-08-20', 'F'),
+(3, '28502100100033', 'Youssef', 'Adel', '1985-02-10', 'M');
 
 INSERT INTO patient_phone (patient_id, phone_num) VALUES
 (1, '01000000111'),
@@ -156,10 +162,11 @@ INSERT INTO patient_phone (patient_id, phone_num) VALUES
 (2, '01200000222'),
 (3, '01500000333');
 
-INSERT INTO visit (visit_id, patient_id, chief_complaint, companion_name, companion_phone, room_id) VALUES
-(1, 1, 'High fever', 'Hassan Mahmoud', '01000000444', 101),
-(2, 2, 'Chest pain', NULL, NULL, 102),
-(3, 3, 'Dizziness', NULL, NULL, NULL);
+INSERT INTO visit (visit_id, patient_id, arrival_datetime, chief_complaint, companion_name, companion_phone, room_id, status, discharge_datetime, discharge_notes) VALUES
+(1, 1, '2026-12-28 09:15', 'High fever', 'Hassan Mahmoud', '01000000444', 101, 'In Treatment', NULL, NULL),
+(2, 2, '2026-12-28 10:40', 'Chest pain', NULL, NULL, 102, 'In Treatment', NULL, NULL),
+(3, 3, '2026-12-28 11:05', 'Dizziness', NULL, NULL, NULL, 'Waiting', NULL, NULL),
+(4, 1, '2026-12-20 18:00', 'Sprained ankle', NULL, NULL, 103, 'Discharged', '2026-12-20 20:30', 'Rest and follow up in one week');
 
 INSERT INTO visit_doctor (visit_id, doctor_id) VALUES
 (1, 1),
@@ -189,10 +196,12 @@ INSERT INTO bill (visit_id, receptionist_id, total_amount) VALUES
 (2, 4, 1200.00);
 
 
+-- 1. Patient visits
 SELECT p.f_name, p.l_name, v.visit_id,
        v.arrival_datetime, v.chief_complaint
 FROM patient p
-JOIN visit v ON p.patient_id = v.patient_id;
+JOIN visit v ON p.patient_id = v.patient_id
+ORDER BY v.visit_id;
 
 -- 2. Visits and assigned rooms
 SELECT v.visit_id, r.room_id, r.capacity
@@ -201,7 +210,7 @@ LEFT JOIN room r ON v.room_id = r.room_id;
 
 -- 3. Doctors assigned to each visit
 SELECT v.visit_id, p.f_name AS patient_name,
-       s.f_name AS doctor_name, d.specialization
+       CONCAT(s.f_name, ' ', s.l_name) AS doctor_name, d.specialization
 FROM visit v
 JOIN patient p ON v.patient_id = p.patient_id
 JOIN visit_doctor vd ON v.visit_id = vd.visit_id
